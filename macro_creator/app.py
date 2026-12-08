@@ -686,8 +686,6 @@ class MacroApp(tk.Tk):
         except OSError as exc:
             messagebox.showerror("Save Failed", str(exc), parent=self)
 
-    # ---MORE-LOGIC---
-
     # ------------------------------------------------------------ Undo/Redo
     def _snapshot(self) -> dict:
         return {
