@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Build output
+build/
+dist/
+*.egg-info/
+*.spec
+*.build/
+*.dist/
+*.onefile-build/
+*.pyd
+
+# Nuitka
+main.build/
+main.dist/
+main.onefile-build/
+*.exe
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local configuration / runtime state (includes profiles and their images)
+data/
+config/
+macros.json
+profiles.json
+
+# Captured / user images
+macro_assets/
+assets/
+*.png
+*.jpg
+*.jpeg
+*.bmp
+*.gif
+!docs/**/*.png
+
+# Secrets
+.env
+.env.*
