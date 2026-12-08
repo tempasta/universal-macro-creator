@@ -1,12 +1,8 @@
 <div align="center">
 
-# Universal Macro Creator
+<h1>Universal Macro Creator</h1>
 
-### Point. Capture. Automate.
-
-A friendly Windows app for building screen-detection macros without writing a line of code.
-Capture a button, a dialog, or a whole screen region, then tell the app what to click and type
-whenever that thing shows up again.
+<img src="docs/images/main-window.png" alt="Universal Macro Creator main window" width="900">
 
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://www.microsoft.com/windows)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
@@ -14,22 +10,15 @@ whenever that thing shows up again.
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white)](https://opencv.org/)
 [![Tkinter](https://img.shields.io/badge/UI-Tkinter-FF6F00?style=for-the-badge)](https://docs.python.org/3/library/tkinter.html)
 
-<img src="docs/images/main-window.png" alt="Universal Macro Creator main window" width="900">
-
-<sub>The main window with a profile loaded, macros listed, and the execution log running.</sub>
+<p>
+A friendly Windows app for building screen-detection macros without writing a line of code.
+Capture a button, a dialog, or a whole screen region, then tell the app what to click and type
+whenever that thing shows up again.
+</p>
 
 </div>
 
 ---
-
-## What it does
-
-Some games and apps love making you repeat the same clicks. Universal Macro Creator watches
-your screen for a picture or a piece of text, and when it finds a match, it runs a small
-sequence of mouse and keyboard actions for you.
-
-You do not need to script anything. Pick a trigger, drag a box around the thing you care about,
-add a few actions, and press start. That is the whole loop.
 
 ## Features
 
@@ -63,7 +52,6 @@ PyAutoGUI. Some games only respond to one method, so you can switch without rebu
 <p align="center">
   <img src="docs/images/input-methods.png" alt="Input method dropdown showing all available options" width="760">
 </p>
-<p align="center"><sub>The input method dropdown with every supported option.</sub></p>
 
 ### 4. Profiles keep everything tidy
 
@@ -74,7 +62,6 @@ one click away.
 <p align="center">
   <img src="docs/images/profiles.png" alt="Profile panel and macro list" width="760">
 </p>
-<p align="center"><sub>The profile panel above the macro list.</sub></p>
 
 ### 5. See exactly what the app sees
 
@@ -85,7 +72,6 @@ few pixels off.
 <p align="center">
   <img src="docs/images/scan-overlay.png" alt="Scan visualizer overlay drawn over a game window" width="900">
 </p>
-<p align="center"><sub>The overlay showing scan boxes and live macro states.</sub></p>
 
 ### 6. Share a profile or a macro as one string
 
@@ -96,7 +82,6 @@ a text file, or paste it back through the Import button.
 <p align="center">
   <img src="docs/images/import-export.png" alt="Export dialog showing a Base64 string" width="760">
 </p>
-<p align="center"><sub>The export dialog with copy and save options.</sub></p>
 
 ### 7. Watch it run in the execution log
 
@@ -106,7 +91,6 @@ way you expected, the answer is usually in here.
 <p align="center">
   <img src="docs/images/execution-log.png" alt="Execution log showing running macro output" width="760">
 </p>
-<p align="center"><sub>Live output from a few macros while they run.</sub></p>
 
 ### 8. Easy on the eyes
 
