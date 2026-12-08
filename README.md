@@ -108,6 +108,11 @@ way you expected, the answer is usually in here.
 </p>
 <p align="center"><sub>Live output from a few macros while they run.</sub></p>
 
+### 8. Easy on the eyes
+
+The whole app runs on a dark theme, including dialogs and the Windows title bar. Nothing
+blinding when you are automating late at night.
+
 ## Requirements
 
 - Windows 10 or 11. The background input and window capture features use Win32.

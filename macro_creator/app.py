@@ -12,12 +12,20 @@ from .dialogs import ActionEditorDialog, ExportDialog, ImportDialog
 from .models import Action, Macro, MacroTrigger, Profile
 from .overlays import RegionSelector, ScanVisualizerOverlay
 from .paths import abs_path, profile_asset_dir, rel_path
+from .theme import (
+    PALETTE,
+    apply_dark_theme,
+    apply_dark_titlebar,
+    style_listbox,
+    style_text,
+)
 from .worker import MacroRunnerManager
 
 
 class MacroApp(tk.Tk):
     def __init__(self):
         super().__init__()
+        apply_dark_theme(self)
         self.title("Universal Macro Creator")
         self.geometry("1040x700")
 
@@ -40,6 +48,7 @@ class MacroApp(tk.Tk):
         self._dirty = False
 
         self._build_ui()
+        apply_dark_titlebar(self)
         self._load_state()
         self._bind_auto_sync()
         self.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -109,10 +118,10 @@ class MacroApp(tk.Tk):
         self.macro_tree.column("name", width=145, anchor="w")
         self.macro_tree.column("trigger", width=65, anchor="center")
 
-        self.macro_tree.tag_configure("running", foreground="#0A7E32", background="#E7F8ED")
-        self.macro_tree.tag_configure("armed", foreground="#1D4ED8", background="#EFF6FF")
-        self.macro_tree.tag_configure("cooldown", foreground="#B45309", background="#FEF3C7")
-        self.macro_tree.tag_configure("stopped", foreground="#555555")
+        self.macro_tree.tag_configure("running", foreground=PALETTE["success_fg"], background=PALETTE["success_bg"])
+        self.macro_tree.tag_configure("armed", foreground=PALETTE["armed_fg"], background=PALETTE["armed_bg"])
+        self.macro_tree.tag_configure("cooldown", foreground=PALETTE["warning_fg"], background=PALETTE["warning_bg"])
+        self.macro_tree.tag_configure("stopped", foreground=PALETTE["muted"])
 
         self.macro_tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.macro_tree.bind("<<TreeviewSelect>>", self._on_select_macro)
@@ -124,7 +133,8 @@ class MacroApp(tk.Tk):
         self.status_indicator_lbl = tk.Label(
             toggle_card,
             text="● OFF",
-            fg="#888888",
+            fg=PALETTE["muted"],
+            bg=PALETTE["bg"],
             font=("Segoe UI", 10, "bold"),
             anchor="w",
         )
@@ -243,6 +253,7 @@ class MacroApp(tk.Tk):
         act_box.pack(fill=tk.BOTH, expand=True, pady=8)
 
         self.action_listbox = tk.Listbox(act_box, height=8)
+        style_listbox(self.action_listbox, font=("Segoe UI", 9))
         self.action_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.action_listbox.bind("<Double-1>", lambda _e: self._edit_action())
 
@@ -257,6 +268,7 @@ class MacroApp(tk.Tk):
         log_box = ttk.LabelFrame(right, text="Execution Log", padding=6)
         log_box.pack(fill=tk.BOTH, expand=True)
         self.log_text = tk.Text(log_box, height=6, state=tk.DISABLED)
+        style_text(self.log_text, font=("Consolas", 9))
         self.log_text.pack(fill=tk.BOTH, expand=True)
 
     def _bind_auto_sync(self):
@@ -335,7 +347,7 @@ class MacroApp(tk.Tk):
 
     def _update_selected_indicator(self):
         if not self.current_macro:
-            self.status_indicator_lbl.config(text="● OFF", fg="#888888")
+            self.status_indicator_lbl.config(text="● OFF", fg=PALETTE["muted"])
             self.toggle_btn.config(text="▶ Start Macro")
             return
 
@@ -343,16 +355,16 @@ class MacroApp(tk.Tk):
         cd = self.manager.cooldown_remaining(self.current_macro.name)
 
         if state == "RUN":
-            self.status_indicator_lbl.config(text="● RUN", fg="#0A8A38")
+            self.status_indicator_lbl.config(text="● RUN", fg=PALETTE["success"])
             self.toggle_btn.config(text="■ Stop Macro")
         elif state == "CD":
-            self.status_indicator_lbl.config(text=f"⏳ CD ({cd:.1f}s)", fg="#B45309")
+            self.status_indicator_lbl.config(text=f"⏳ CD ({cd:.1f}s)", fg=PALETTE["warning"])
             self.toggle_btn.config(text="■ Stop Macro")
         elif state == "ON":
-            self.status_indicator_lbl.config(text="● ON", fg="#1D4ED8")
+            self.status_indicator_lbl.config(text="● ON", fg=PALETTE["accent"])
             self.toggle_btn.config(text="■ Stop Macro")
         else:
-            self.status_indicator_lbl.config(text="● OFF", fg="#888888")
+            self.status_indicator_lbl.config(text="● OFF", fg=PALETTE["muted"])
             self.toggle_btn.config(text="▶ Start Macro")
 
     def _refresh_windows(self):

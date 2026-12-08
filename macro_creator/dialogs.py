@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .models import Action
 from .overlays import PointPicker
+from .theme import PALETTE, apply_dark_titlebar, style_text
 
 
 class ActionEditorDialog(tk.Toplevel):
@@ -18,6 +19,7 @@ class ActionEditorDialog(tk.Toplevel):
         macro_template_path: str = "",
     ):
         super().__init__(parent)
+        self.configure(bg=PALETTE["bg"])
         self.title("Edit Macro Action" if existing_action else "Add Macro Action")
         self.resizable(False, False)
         self.transient(parent)
@@ -64,6 +66,8 @@ class ActionEditorDialog(tk.Toplevel):
         btn_frame.grid(row=2, column=0, columnspan=2, pady=10)
         ttk.Button(btn_frame, text="Save Action", command=self._save).pack(side=tk.LEFT, padx=6)
         ttk.Button(btn_frame, text="Cancel", command=self.destroy).pack(side=tk.LEFT, padx=6)
+
+        apply_dark_titlebar(self)
 
     def _clear_fields(self):
         for w in self.fields_frame.winfo_children():
@@ -203,6 +207,7 @@ class ImportDialog(tk.Toplevel):
 
     def __init__(self, parent):
         super().__init__(parent)
+        self.configure(bg=PALETTE["bg"])
         self.title("Import Profile / Macro")
         self.geometry("640x360")
         self.transient(parent)
@@ -215,12 +220,15 @@ class ImportDialog(tk.Toplevel):
         ).pack(anchor="w", padx=10, pady=(10, 4))
 
         self.text = tk.Text(self, wrap=tk.CHAR, height=12)
+        style_text(self.text, font=("Consolas", 9))
         self.text.pack(fill=tk.BOTH, expand=True, padx=10, pady=4)
 
         btns = ttk.Frame(self)
         btns.pack(fill=tk.X, padx=10, pady=10)
         ttk.Button(btns, text="Import", command=self._ok).pack(side=tk.RIGHT, padx=4)
         ttk.Button(btns, text="Cancel", command=self.destroy).pack(side=tk.RIGHT, padx=4)
+
+        apply_dark_titlebar(self)
 
     def _ok(self):
         value = self.text.get("1.0", tk.END).strip()
@@ -236,6 +244,7 @@ class ExportDialog(tk.Toplevel):
 
     def __init__(self, parent, title: str, content: str):
         super().__init__(parent)
+        self.configure(bg=PALETTE["bg"])
         self.title(title)
         self.geometry("760x420")
         self.transient(parent)
@@ -248,6 +257,7 @@ class ExportDialog(tk.Toplevel):
         ).pack(anchor="w", padx=10, pady=(10, 4))
 
         self.text = tk.Text(self, wrap=tk.CHAR, height=16)
+        style_text(self.text, font=("Consolas", 9))
         self.text.insert("1.0", content)
         self.text.pack(fill=tk.BOTH, expand=True, padx=10, pady=4)
 
@@ -256,6 +266,8 @@ class ExportDialog(tk.Toplevel):
         ttk.Button(btns, text="Copy to Clipboard", command=self._copy).pack(side=tk.LEFT, padx=4)
         ttk.Button(btns, text="Save to File...", command=self._save_file).pack(side=tk.LEFT, padx=4)
         ttk.Button(btns, text="Close", command=self.destroy).pack(side=tk.RIGHT, padx=4)
+
+        apply_dark_titlebar(self)
 
     def _copy(self):
         self.clipboard_clear()
