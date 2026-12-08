@@ -2,13 +2,13 @@
 
 <h1>Universal Macro Creator</h1>
 
-<img src="docs/images/main-window.png" alt="Universal Macro Creator main window" width="900">
-
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://www.microsoft.com/windows)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](LICENSE)
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white)](https://opencv.org/)
 [![Tkinter](https://img.shields.io/badge/UI-Tkinter-FF6F00?style=for-the-badge)](https://docs.python.org/3/library/tkinter.html)
+
+<img src="docs/images/main-window.png" alt="Universal Macro Creator main window" width="900">
 
 <p>
 A friendly Windows app for building screen-detection macros without writing a line of code.
@@ -40,9 +40,8 @@ macro's own image as a click target, with optional offsets, so the same action f
 button around the screen.
 
 <p align="center">
-  <img src="docs/images/actions-editor.png" alt="Add or edit macro action dialog" width="760">
+  <img src="docs/images/actions-editor.png" alt="Add or edit macro action dialog" height="760">
 </p>
-<p align="center"><sub>Editing a mouse click action, including the image-scan option.</sub></p>
 
 ### 3. Input methods for stubborn apps
 
@@ -50,7 +49,7 @@ Send real hardware input, post messages straight to a window in the background, 
 PyAutoGUI. Some games only respond to one method, so you can switch without rebuilding the macro.
 
 <p align="center">
-  <img src="docs/images/input-methods.png" alt="Input method dropdown showing all available options" width="760">
+  <img src="docs/images/input-methods.png" alt="Input method dropdown showing all available options" width="540">
 </p>
 
 ### 4. Profiles keep everything tidy
@@ -60,7 +59,7 @@ game or per workflow and switch between them from the dropdown. New, rename, and
 one click away.
 
 <p align="center">
-  <img src="docs/images/profiles.png" alt="Profile panel and macro list" width="760">
+  <img src="docs/images/profiles.png" alt="Profile panel and macro list" width="540">
 </p>
 
 ### 5. See exactly what the app sees
