@@ -20,6 +20,8 @@ def _base_dir() -> str:
 BASE_DIR = _base_dir()
 DATA_DIR = os.path.join(BASE_DIR, "data")
 PROFILES_FILE = os.path.join(DATA_DIR, "profiles.json")
+SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
+RECOVERY_FILE = os.path.join(DATA_DIR, "recovery.json")
 ASSETS_DIR = os.path.join(DATA_DIR, "assets")
 
 # Legacy single-file layout (pre-profiles) that can be migrated automatically.

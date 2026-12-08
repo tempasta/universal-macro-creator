@@ -96,6 +96,33 @@ way you expected, the answer is usually in here.
 The whole app runs on a dark theme, including dialogs and the Windows title bar. Nothing
 blinding when you are automating late at night.
 
+### 9. Power tools for real macros
+
+- **Run Once** and **Test Match** let you try a macro before committing to a loop. Test Match
+  shows the best confidence score, the matched position, and a cropped preview of what was found.
+- **Advanced Trigger** adds multiple template images (match *any* or *all*), an
+  image-disappears and text-disappears mode, regex text matching, and a fire-once option.
+- **Retry until found** with a timeout, **wait after action**, and **random delay** actions make
+  timing-sensitive sequences far more reliable.
+- **Stop conditions** cap a run by cycle count or minutes, and **Pause All** freezes every macro
+  without losing its place.
+- **Hotkeys**: assign a global hotkey per macro, plus a global pause hotkey, from Advanced Trigger.
+
+### 10. Safe and tidy
+
+- **Health Check** validates a macro before you start it: missing images, no actions, or a target
+  window that is not open. Start All runs the same check first.
+- **Autosave and crash recovery** keep unsaved edits in `data/recovery.json`, so a crash does not
+  lose your work. The app offers to restore them on the next launch.
+- **Undo / redo** (Ctrl+Z / Ctrl+Y) covers macro and action edits.
+- **Macro list** supports search, drag-to-reorder, an enable toggle, and shows each macro's
+  hotkey and last run time.
+- **Window picker** lets you click a window on screen or target it by process name.
+- **Clean Unused Images** deletes images no macro references any more.
+- **Execution log** filters by level, searches text, and saves to a file.
+- **Polish**: app icon and version in the title bar, single-instance lock, remembered window size,
+  tooltips, and Ctrl+S / Delete shortcuts.
+
 ## Requirements
 
 - Windows 10 or 11. The background input and window capture features use Win32.
@@ -116,6 +143,8 @@ The first launch creates a `data` folder next to `main.py`:
 ```text
 data/
   profiles.json        # your profiles and macros
+  settings.json        # window size, hotkeys, autosave interval
+  recovery.json        # unsaved-edit snapshot for crash recovery
   assets/<profile>/    # captured template images
 ```
 
@@ -132,8 +161,12 @@ profiles and screenshots never end up in the repository.
    - **text**: type the text Tesseract should look for.
    - **delay**: just wait a set number of seconds.
 4. Add actions with **+ Add Action**. Double-click any action to edit it.
-5. Choose the scan target window, or leave it on *Full Monitor*.
-6. Double-click the macro in the list, or press **Start Macro**, to arm it.
+5. Choose the scan target window, or leave it on *Full Monitor*. Use **Pick...** to click a
+   window or target it by process name.
+6. Press **Test Match** to confirm the trigger is found, then **Run Once** or double-click the
+   macro in the list to arm it.
+7. Use **Advanced Trigger...** for multiple templates, regex, fire-once, hotkeys and stop
+   conditions. **Health Check** validates the macro before a long run.
 
 The execution log at the bottom tells you what happened.
 
@@ -152,15 +185,20 @@ into chat or save as a text file.
 ```text
 main.py                       # entry point
 macro_creator/
-  app.py                      # Tk application and profile UI
+  app.py                      # Tk application, profiles and macro UI
   models.py                   # Action, MacroTrigger, Macro, Profile
-  storage.py                  # profiles.json load/save and legacy migration
+  storage.py                  # profiles.json load/save, recovery, legacy migration
+  settings.py                 # settings.json (geometry, hotkeys, autosave)
   importexport.py             # Base64 profile and macro import/export
-  capture.py                  # screen and window capture plus template matching
+  capture.py                  # shared capture cache, DPI, grayscale matching
   input_dispatchers.py        # SendInput and background message input
   worker.py                   # MacroWorker and MacroRunnerManager
+  hotkeys.py                  # global hotkey polling
   overlays.py                 # region snipper, point picker, scan overlay
-  dialogs.py                  # action editor, import and export dialogs
+  dialogs.py                  # action, trigger, match, health, window, import/export dialogs
+  icon.py                     # runtime-generated app icon
+  theme.py                    # dark palette and ttk styles
+  version.py                  # app version
   paths.py                    # data locations and path helpers
 docs/images/                  # README screenshots
 ```

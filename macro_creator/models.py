@@ -13,70 +13,98 @@ class Action:
     def summary(self) -> str:
         p = self.params
         if self.type == "mouse_move":
-            return f"Move to ({p.get('x')}, {p.get('y')}) over {p.get('duration', 0.1)}s"
-        if self.type == "mouse_click":
-            return f"Click {p.get('button', 'left')} x{p.get('clicks', 1)} at ({p.get('x')}, {p.get('y')})"
-        if self.type == "mouse_down":
-            return f"Mouse down ({p.get('button', 'left')}) at ({p.get('x')}, {p.get('y')})"
-        if self.type == "mouse_up":
-            return f"Mouse up ({p.get('button', 'left')}) at ({p.get('x')}, {p.get('y')})"
-        if self.type == "key_press":
-            return f"Press key '{p.get('key')}'"
-        if self.type == "key_write":
+            base = f"Move to ({p.get('x')}, {p.get('y')}) over {p.get('duration', 0.1)}s"
+        elif self.type == "mouse_click":
+            base = f"Click {p.get('button', 'left')} x{p.get('clicks', 1)} at ({p.get('x')}, {p.get('y')})"
+        elif self.type == "mouse_down":
+            base = f"Mouse down ({p.get('button', 'left')}) at ({p.get('x')}, {p.get('y')})"
+        elif self.type == "mouse_up":
+            base = f"Mouse up ({p.get('button', 'left')}) at ({p.get('x')}, {p.get('y')})"
+        elif self.type == "key_press":
+            base = f"Press key '{p.get('key')}'"
+        elif self.type == "key_write":
             txt = p.get("text", "")
-            return f"Type text \"{txt[:25]}{'...' if len(txt) > 25 else ''}\""
-        if self.type == "wait":
-            return f"Wait {p.get('seconds', 1.0)}s"
-        if p.get("scan_image"):
-            img_name = os.path.basename(p["scan_image"])
-            if self.type == "mouse_click":
-                return f"Click {p.get('button', 'left')} x{p.get('clicks', 1)} on image '{img_name}'"
-            if self.type == "mouse_move":
-                return f"Move to image '{img_name}'"
-            if self.type == "mouse_down":
-                return f"Mouse down ({p.get('button', 'left')}) on image '{img_name}'"
-            if self.type == "mouse_up":
-                return f"Mouse up ({p.get('button', 'left')}) on image '{img_name}'"
-        return f"{self.type}: {p}"
+            base = f"Type text \"{txt[:25]}{'...' if len(txt) > 25 else ''}\""
+        elif self.type == "wait":
+            if p.get("random"):
+                base = f"Wait random {p.get('random_min', 0.1)}-{p.get('random_max', 1.0)}s"
+            else:
+                base = f"Wait {p.get('seconds', 1.0)}s"
+        else:
+            base = f"{self.type}: {p}"
+        if p.get("use_macro_image") and self.type in (
+            "mouse_click",
+            "mouse_move",
+            "mouse_down",
+            "mouse_up",
+        ):
+            base += " [on macro image]"
+        if p.get("wait_after"):
+            base += f" + wait {p.get('wait_after')}s"
+        return base
 
 
 @dataclass
 class MacroTrigger:
-    mode: str
+    mode: str = "image"
     template_path: str = ""
+    template_paths: List[str] = field(default_factory=list)
     region: Optional[Tuple[int, int, int, int]] = None
     scan_whole_screen: bool = False
     target_window: str = "Full Monitor"
     input_method: str = "sendmessage_activate"
     confidence: float = 0.85
     target_text: str = ""
+    regex: bool = False
+    match_mode: str = "any"
     delay_seconds: float = 1.0
     poll_interval: float = 0.25
     cooldown_seconds: float = 2.0
     loop_enabled: bool = True
     loop_delay: float = 0.5
+    action_delay: float = 0.0
+    fire_once: bool = False
+    max_cycles: int = 0
+    stop_after_seconds: float = 0.0
+
+    def all_templates(self) -> List[str]:
+        paths: List[str] = []
+        if self.template_path:
+            paths.append(self.template_path)
+        for p in self.template_paths or []:
+            if p and p not in paths:
+                paths.append(p)
+        return paths
 
 
 @dataclass
 class Macro:
     name: str
-    trigger: MacroTrigger
+    trigger: MacroTrigger = field(default_factory=MacroTrigger)
     actions: List[Action] = field(default_factory=list)
     enabled: bool = True
+    hotkey: str = ""
+    last_run: float = 0.0
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "name": self.name,
             "enabled": self.enabled,
+            "hotkey": self.hotkey,
+            "last_run": self.last_run,
             "trigger": asdict(self.trigger),
             "actions": [asdict(a) for a in self.actions],
         }
 
     @staticmethod
     def from_dict(data: Dict[str, Any]) -> "Macro":
-        trig_data = data.get("trigger", {})
+        trig_data = data.get("trigger", {}) or {}
         valid_keys = MacroTrigger.__dataclass_fields__.keys()
         filtered_trig = {k: v for k, v in trig_data.items() if k in valid_keys}
+        if not filtered_trig.get("mode"):
+            filtered_trig["mode"] = "image"
+        if not isinstance(filtered_trig.get("template_paths"), list):
+            filtered_trig["template_paths"] = []
         trig = MacroTrigger(**filtered_trig)
         if trig.region is not None:
             trig.region = tuple(trig.region)
@@ -86,6 +114,8 @@ class Macro:
             trigger=trig,
             actions=acts,
             enabled=data.get("enabled", True),
+            hotkey=data.get("hotkey", ""),
+            last_run=float(data.get("last_run", 0.0) or 0.0),
         )
 
 
@@ -110,8 +140,16 @@ class Profile:
 def iter_image_paths(macros: List[Macro]) -> List[str]:
     """Return every distinct template image path referenced by *macros*."""
     seen: List[str] = []
-    for macro in macros:
-        path = macro.trigger.template_path
+
+    def _add(path: str):
         if path and path not in seen:
             seen.append(path)
+
+    for macro in macros:
+        for path in macro.trigger.all_templates():
+            _add(path)
+        for action in macro.actions:
+            scan = action.params.get("scan_image")
+            if scan:
+                _add(scan)
     return seen
