@@ -2,6 +2,12 @@
 
 <h1>Universal Macro Creator</h1>
 
+<p>
+A friendly Windows app for building screen-detection macros without writing a line of code.
+Capture a button, a dialog, or a whole screen region, then tell the app what to click and type
+whenever that thing shows up again.
+</p>
+
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://www.microsoft.com/windows)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](LICENSE)
@@ -9,12 +15,6 @@
 [![Tkinter](https://img.shields.io/badge/UI-Tkinter-FF6F00?style=for-the-badge)](https://docs.python.org/3/library/tkinter.html)
 
 <img src="docs/images/main-window.png" alt="Universal Macro Creator main window" width="900">
-
-<p>
-A friendly Windows app for building screen-detection macros without writing a line of code.
-Capture a button, a dialog, or a whole screen region, then tell the app what to click and type
-whenever that thing shows up again.
-</p>
 
 </div>
 
