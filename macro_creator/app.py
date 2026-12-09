@@ -132,8 +132,6 @@ class MacroApp(tk.Tk):
 
     # ------------------------------------------------------------------ UI
     def _build_ui(self):
-        self._build_menu()
-
         left = ttk.Frame(self, width=390)
         left.pack(side=tk.LEFT, fill=tk.Y, padx=8, pady=8)
 
@@ -366,38 +364,6 @@ class MacroApp(tk.Tk):
         self.log_text.tag_configure("warning", foreground=PALETTE["warning"])
         self.log_text.tag_configure("info", foreground=PALETTE["text"])
         self.log_text.pack(fill=tk.BOTH, expand=True)
-
-    def _build_menu(self):
-        menubar = tk.Menu(self)
-        file_menu = tk.Menu(menubar, tearoff=0)
-        file_menu.add_command(label="Save All", accelerator="Ctrl+S", command=self._save_macros)
-        file_menu.add_command(label="Import (Base64)...", command=self._import_base64)
-        file_menu.add_command(label="Import .txt File...", command=self._import_file)
-        file_menu.add_separator()
-        file_menu.add_command(label="Exit", command=self._on_close)
-        menubar.add_cascade(label="File", menu=file_menu)
-
-        edit_menu = tk.Menu(menubar, tearoff=0)
-        edit_menu.add_command(label="Undo", accelerator="Ctrl+Z", command=self._undo)
-        edit_menu.add_command(label="Redo", accelerator="Ctrl+Y", command=self._redo)
-        edit_menu.add_separator()
-        edit_menu.add_command(label="Duplicate Macro", command=self._duplicate_macro)
-        edit_menu.add_command(label="Delete Macro", command=self._delete_macro)
-        menubar.add_cascade(label="Edit", menu=edit_menu)
-
-        run_menu = tk.Menu(menubar, tearoff=0)
-        run_menu.add_command(label="Run Selected Once", command=self._run_once_selected)
-        run_menu.add_command(label="Test Match", command=self._test_match)
-        run_menu.add_command(label="Health Check", command=self._health_check)
-        run_menu.add_separator()
-        run_menu.add_command(label="Pause / Resume All", command=self._toggle_pause_all)
-        run_menu.add_command(label="Stop All", command=self._stop_all)
-        menubar.add_cascade(label="Run", menu=run_menu)
-
-        help_menu = tk.Menu(menubar, tearoff=0)
-        help_menu.add_command(label="About", command=self._about)
-        menubar.add_cascade(label="Help", menu=help_menu)
-        self.config(menu=menubar)
 
     @staticmethod
     def _short_name(path: str, max_len: int = 22) -> str:
