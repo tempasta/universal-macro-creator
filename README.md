@@ -31,7 +31,6 @@ controls are right there when you need them.
 <p align="center">
   <img src="docs/images/trigger-config.png" alt="Trigger, loop, and input configuration panel" width="760">
 </p>
-<p align="center"><sub>Image trigger settings with a saved region and confidence value.</sub></p>
 
 ### 2. Action sequences you can read
 
@@ -127,7 +126,7 @@ blinding when you are automating late at night.
 
 - Windows 10 or 11. The background input and window capture features use Win32.
 - Python 3.10 or newer. Python 3.11 is recommended.
-- [Tesseract OCR](https://github.com/UB-Mannheim/tesseract/wiki) on your `PATH` if you want text triggers.
+- [Tesseract OCR](https://github.com/UB-Mannheim/tesseract/wiki) on your `PATH` if you want text triggers. **(OPTIONAL)**
 
 ## Install and run
 
@@ -147,10 +146,6 @@ data/
   recovery.json        # unsaved-edit snapshot for crash recovery
   assets/<profile>/    # captured template images
 ```
-
-If an older `macros.json` file is sitting in the project folder, the app converts it into a
-**Limbus Company** profile automatically. The `data` folder is git-ignored, so your personal
-profiles and screenshots never end up in the repository.
 
 ## How to use it
 
