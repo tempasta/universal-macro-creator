@@ -301,7 +301,6 @@ class BackgroundInputDispatcher:
     }
 
     _saved_cursor = None
-    _cursor_clipped = False
 
     @staticmethod
     def _resolve_target_hwnd(hwnd: int, use_child: bool = False) -> int:
@@ -372,16 +371,10 @@ class BackgroundInputDispatcher:
         if spoof_active:
             cls._spoof_activate(target)
             cls._saved_cursor = None
-            cls._cursor_clipped = False
             try:
                 cls._saved_cursor = win32api.GetCursorPos()
                 win32api.SetCursorPos((int(x), int(y)))
-                time.sleep(0.06)
-                try:
-                    win32api.ClipCursor((int(x), int(y), int(x) + 1, int(y) + 1))
-                    cls._cursor_clipped = True
-                except Exception:
-                    cls._cursor_clipped = False
+                time.sleep(0.05)
             except Exception:
                 pass
         cx, cy = cls._to_client_xy(target, x, y)
@@ -404,13 +397,6 @@ class BackgroundInputDispatcher:
         fn = win32gui.SendMessage if sync else win32api.PostMessage
         fn(target, up_msg, 0, lparam)
         if spoof_active:
-            time.sleep(0.04)
-            if cls._cursor_clipped:
-                try:
-                    win32api.ClipCursor(None)
-                except Exception:
-                    pass
-                cls._cursor_clipped = False
             if cls._saved_cursor is not None:
                 try:
                     win32api.SetCursorPos(cls._saved_cursor)
@@ -430,33 +416,19 @@ class BackgroundInputDispatcher:
         fn = win32gui.SendMessage if sync else win32api.PostMessage
 
         saved_cursor = None
-        clipped = False
         if spoof_active and HAS_WIN32:
             try:
                 saved_cursor = win32api.GetCursorPos()
                 win32api.SetCursorPos((int(x), int(y)))
-                # Unity reads the pointer from Raw Input / GetCursorPos on its next
-                # Update, not from the posted WM_MOUSEMOVE lParam. Give it a frame or
-                # two at the target before clicking, otherwise the click lands on the
-                # old hover target and the position looks like it "snaps back".
-                time.sleep(0.06)
-                # Pin the cursor to the target for the duration of the click so a
-                # physically moving mouse cannot drag the real position away mid-click.
-                try:
-                    win32api.ClipCursor((int(x), int(y), int(x) + 1, int(y) + 1))
-                    clipped = True
-                except Exception:
-                    clipped = False
+                # Unity reads the pointer on its next Update, so give it a frame
+                # at the target before clicking; no cursor clipping here.
+                time.sleep(0.05)
             except Exception:
                 saved_cursor = None
 
         try:
             for i in range(max(1, clicks)):
                 if spoof_active:
-                    try:
-                        win32api.SetCursorPos((int(x), int(y)))
-                    except Exception:
-                        pass
                     win32gui.SendMessage(target, win32con.WM_NCHITTEST, 0, screen_lparam)
                     win32gui.SendMessage(target, win32con.WM_SETCURSOR, target, win32api.MAKELONG(1, win32con.WM_MOUSEMOVE))
                 fn(target, win32con.WM_MOUSEMOVE, 0, lparam)
@@ -468,15 +440,7 @@ class BackgroundInputDispatcher:
                 fn(target, up_msg, 0, lparam)
                 if i < clicks - 1:
                     time.sleep(interval)
-            if spoof_active:
-                # Let the target process the up message at the pinned position.
-                time.sleep(0.04)
         finally:
-            if clipped:
-                try:
-                    win32api.ClipCursor(None)
-                except Exception:
-                    pass
             if saved_cursor is not None:
                 try:
                     win32api.SetCursorPos(saved_cursor)
