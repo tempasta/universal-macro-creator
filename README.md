@@ -131,8 +131,6 @@ blinding when you are automating late at night.
 ## Install and run
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python main.py
 ```
