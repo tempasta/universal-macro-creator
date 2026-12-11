@@ -207,8 +207,8 @@ python -m nuitka --standalone --onefile --enable-plugin=tk-inter ^
   --output-filename=UniversalMacroCreator.exe main.py
 ```
 
-Or just push to GitHub. The workflow in `.github/workflows/build-windows.yml` builds the exe
-on `windows-latest`, uploads it as an artifact, and attaches it to a release when you push a
+Or check releases. The workflow in `.github/workflows/build-windows.yml` builds the exe
+on `windows-latest`, uploads it as an artifact, and attaches it to a release when pushed with a
 `v*` tag.
 
 ## Good to know
