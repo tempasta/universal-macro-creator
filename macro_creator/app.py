@@ -172,7 +172,7 @@ class MacroApp(tk.Tk):
         self.macro_filter_var.trace_add("write", lambda *_a: self._refresh_macro_list())
         ttk.Entry(search_row, textvariable=self.macro_filter_var).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=4)
 
-        ttk.Label(left, text="Macros (click On to enable, double-click to run, drag to reorder)", font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        ttk.Label(left, text="Macros", font=("Segoe UI", 9, "bold")).pack(anchor="w")
 
         tree_frame = ttk.Frame(left)
         tree_frame.pack(fill=tk.BOTH, expand=True, pady=4)
@@ -240,12 +240,12 @@ class MacroApp(tk.Tk):
 
         settings_btns = ttk.Frame(left)
         settings_btns.pack(fill=tk.X, pady=(4, 0))
-        ttk.Button(settings_btns, text="⚙ App Settings", command=self._open_settings).pack(
+        ttk.Button(settings_btns, text="App Settings", command=self._open_settings).pack(
             side=tk.LEFT, expand=True, fill=tk.X, padx=2
         )
-        ttk.Button(settings_btns, text="About", command=self._about).pack(
-            side=tk.LEFT, expand=True, fill=tk.X, padx=2
-        )
+        # ttk.Button(settings_btns, text="About", command=self._about).pack(
+        #     side=tk.LEFT, expand=True, fill=tk.X, padx=2
+        # )
 
         run_btns = ttk.Frame(left)
         run_btns.pack(fill=tk.X, pady=(6, 0))
@@ -256,7 +256,7 @@ class MacroApp(tk.Tk):
         right = ttk.Frame(self)
         right.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True, padx=8, pady=8)
 
-        trig_box = ttk.LabelFrame(right, text="Trigger, Loop & Input Configuration (Auto-applied)", padding=8)
+        trig_box = ttk.LabelFrame(right, text="Macro Configuration", padding=8)
         trig_box.pack(fill=tk.X)
 
         ttk.Label(trig_box, text="Macro Name:").grid(row=0, column=0, sticky="w")
@@ -332,7 +332,7 @@ class MacroApp(tk.Tk):
 
         self._update_trigger_fields_visibility()
 
-        act_box = ttk.LabelFrame(right, text="Actions Sequence (Double-click an action to Edit)", padding=8)
+        act_box = ttk.LabelFrame(right, text="Actions", padding=8)
         act_box.pack(fill=tk.BOTH, expand=True, pady=8)
 
         self.action_listbox = tk.Listbox(act_box, height=8)
@@ -352,7 +352,7 @@ class MacroApp(tk.Tk):
         ttk.Button(a_btns, text="Copy", command=self._copy_action).pack(fill=tk.X, pady=2)
         ttk.Button(a_btns, text="Paste", command=self._paste_action).pack(fill=tk.X, pady=2)
 
-        log_box = ttk.LabelFrame(right, text="Execution Log", padding=6)
+        log_box = ttk.LabelFrame(right, text="Console", padding=6)
         log_box.pack(fill=tk.BOTH, expand=True)
 
         log_bar = ttk.Frame(log_box)
@@ -1468,4 +1468,3 @@ class MacroApp(tk.Tk):
         self.visualizer.hide()
         self.manager.stop_all()
         self.destroy()
-

@@ -29,7 +29,7 @@ You can scan the full monitor, one window, or just the region you saved. Confide
 controls are right there when you need them.
 
 <p align="center">
-  <img src="docs/images/trigger-config.png" alt="Trigger, loop, and input configuration panel" width="760">
+  <img src="docs/images/trigger-config.png" alt="Macro configuration panel" width="760">
 </p>
 
 ### 2. Action sequences you can read
@@ -84,13 +84,13 @@ a text file, or paste it back through the Import button.
   <img src="docs/images/import-export.png" alt="Export dialog showing a Base64 string" width="760">
 </p>
 
-### 7. Watch it run in the execution log
+### 7. Watch it run in the console
 
 The log shows every trigger hit, action, cooldown, and stop. When something does not fire the
 way you expected, the answer is usually in here.
 
 <p align="center">
-  <img src="docs/images/execution-log.png" alt="Execution log showing running macro output" width="760">
+  <img src="docs/images/execution-log.png" alt="Console showing running macro output" width="760">
 </p>
 
 ### 8. Easy on the eyes
@@ -121,7 +121,7 @@ blinding when you are automating late at night.
   hotkey and last run time.
 - **Window picker** lets you click a window on screen or target it by process name.
 - **Clean Unused Images** deletes images no macro references any more.
-- **Execution log** filters by level, searches text, and saves to a file.
+- **Console** filters by level, searches text, and saves to a file.
 - **Polish**: app icon and version in the title bar, single-instance lock, remembered window size,
   tooltips, and Ctrl+S / Delete shortcuts.
 
@@ -164,7 +164,7 @@ data/
 7. Use **Advanced Trigger...** for multiple templates, regex, fire-once, hotkeys and stop
    conditions. **Health Check** validates the macro before a long run.
 
-The execution log at the bottom tells you what happened.
+The console at the bottom tells you what happened.
 
 ## Sharing profiles and macros
 
