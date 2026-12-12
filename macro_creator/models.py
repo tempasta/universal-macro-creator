@@ -52,6 +52,9 @@ class MacroTrigger:
     region: Optional[Tuple[int, int, int, int]] = None
     scan_whole_screen: bool = False
     target_window: str = "Full Monitor"
+    # Client-area size of the target window when the macro was authored.
+    # Coordinates (region + action x/y) are stored relative to this size.
+    window_size: Optional[Tuple[int, int]] = None
     input_method: str = "sendmessage_activate"
     confidence: float = 0.85
     target_text: str = ""
@@ -108,6 +111,12 @@ class Macro:
         trig = MacroTrigger(**filtered_trig)
         if trig.region is not None:
             trig.region = tuple(trig.region)
+        if trig.window_size is not None:
+            try:
+                ws = tuple(int(v) for v in trig.window_size)
+                trig.window_size = ws if len(ws) == 2 else None
+            except (TypeError, ValueError):
+                trig.window_size = None
         acts = [Action(**a) for a in data.get("actions", [])]
         return Macro(
             name=data["name"],

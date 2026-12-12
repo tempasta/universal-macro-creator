@@ -79,6 +79,10 @@ if os.name == "nt":
     KEYEVENTF_UNICODE = 0x0004
     KEYEVENTF_SCANCODE = 0x0008
 
+    SWP_NOSIZE = 0x0001
+    SWP_NOZORDER = 0x0004
+    SWP_NOACTIVATE = 0x0010
+
 
 class HardwareInputDispatcher:
     VK_MAP: Dict[str, int] = {
@@ -446,6 +450,69 @@ class BackgroundInputDispatcher:
                     win32api.SetCursorPos(saved_cursor)
                 except Exception:
                     pass
+
+    # ------------------------------------------------------------ shift window
+    @staticmethod
+    def shift_window_for_client_point(hwnd: int, rx: int, ry: int) -> None:
+        """Move *hwnd* so its client point (rx, ry) sits under the real cursor.
+
+        Used by the ``shift_window_activate`` input method: the cursor never
+        moves, so there is no save/move/restore dance.
+        """
+        if not HAS_WIN32 or not hwnd:
+            return
+        try:
+            ox, oy = win32gui.ClientToScreen(hwnd, (0, 0))
+            cx, cy = win32api.GetCursorPos()
+            dx = int(cx - (ox + rx))
+            dy = int(cy - (oy + ry))
+            if dx == 0 and dy == 0:
+                return
+            left, top, _right, _bot = win32gui.GetWindowRect(hwnd)
+            win32gui.SetWindowPos(
+                hwnd, 0, left + dx, top + dy, 0, 0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+        except Exception:
+            pass
+
+    @classmethod
+    def _window_mouse_msg(cls, target: int, msg: int, rx: int, ry: int, wparam: int = 0, sync: bool = True):
+        lparam = cls._pack_signed_lparam(rx, ry)
+        fn = win32gui.SendMessage if sync else win32api.PostMessage
+        fn(target, msg, wparam, lparam)
+
+    @classmethod
+    def mouse_move_window(cls, hwnd: int, rx: int, ry: int, sync: bool = True):
+        cls.shift_window_for_client_point(hwnd, rx, ry)
+        cls._window_mouse_msg(hwnd, win32con.WM_MOUSEMOVE, rx, ry, 0, sync)
+
+    @classmethod
+    def mouse_down_window(cls, hwnd: int, rx: int, ry: int, button: str = "left", sync: bool = True):
+        cls.shift_window_for_client_point(hwnd, rx, ry)
+        down_msg, _, mk_flag = cls._button_msgs(button)
+        cls._window_mouse_msg(hwnd, win32con.WM_MOUSEMOVE, rx, ry, 0, sync)
+        cls._window_mouse_msg(hwnd, down_msg, rx, ry, mk_flag, sync)
+
+    @classmethod
+    def mouse_up_window(cls, hwnd: int, rx: int, ry: int, button: str = "left", sync: bool = True):
+        _, up_msg, _ = cls._button_msgs(button)
+        cls._window_mouse_msg(hwnd, up_msg, rx, ry, 0, sync)
+
+    @classmethod
+    def mouse_click_window(
+        cls, hwnd: int, rx: int, ry: int, button: str = "left",
+        clicks: int = 1, interval: float = 0.05, sync: bool = True,
+    ):
+        cls.shift_window_for_client_point(hwnd, rx, ry)
+        down_msg, up_msg, mk_flag = cls._button_msgs(button)
+        for i in range(max(1, clicks)):
+            cls._window_mouse_msg(hwnd, win32con.WM_MOUSEMOVE, rx, ry, 0, sync)
+            cls._window_mouse_msg(hwnd, down_msg, rx, ry, mk_flag, sync)
+            time.sleep(0.045)
+            cls._window_mouse_msg(hwnd, up_msg, rx, ry, 0, sync)
+            if i < clicks - 1:
+                time.sleep(interval)
 
     @classmethod
     def _resolve_vk(cls, key: str) -> Optional[int]:

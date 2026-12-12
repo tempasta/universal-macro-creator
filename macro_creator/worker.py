@@ -31,6 +31,7 @@ from .capture import (
     find_image_on_screen,
     load_template,
     match_template,
+    scale_factors,
 )
 from .input_dispatchers import BackgroundInputDispatcher, HardwareInputDispatcher
 from .models import Action, Macro, MacroTrigger
@@ -39,35 +40,61 @@ from .paths import abs_path
 pyautogui.FAILSAFE = True
 
 
+def _resolve_region(
+    trigger: MacroTrigger, screen_shape: Tuple[int, int]
+) -> Optional[Tuple[int, int, int, int]]:
+    """Resolve the macro's stored region into captured-image pixel coordinates.
+
+    Regions are stored relative to the target window's client area when the
+    macro targets a window.  If the window was resized since the macro was
+    authored, coordinates are scaled proportionally.
+    """
+    if not trigger.region:
+        return None
+    try:
+        rx, ry, rw, rh = (int(v) for v in trigger.region)
+    except (TypeError, ValueError):
+        return None
+    if trigger.target_window and trigger.target_window != "Full Monitor":
+        sx, sy = scale_factors(
+            trigger.window_size, (int(screen_shape[1]), int(screen_shape[0]))
+        )
+        rx = int(rx * sx)
+        ry = int(ry * sy)
+        rw = max(1, int(rw * sx))
+        rh = max(1, int(rh * sy))
+    return rx, ry, rw, rh
+
+
 def _region_view(
     trigger: MacroTrigger, screen: "cv2.Mat", origin: Tuple[int, int]
 ) -> Tuple["cv2.Mat", Tuple[int, int]]:
     """Return the search image and its absolute top-left origin."""
     ox, oy = origin
-    base_x, base_y = ox, oy
-    view = screen
     if trigger.region and not trigger.scan_whole_screen:
-        rx, ry, rw, rh = trigger.region
-        rel_x = max(0, rx - ox)
-        rel_y = max(0, ry - oy)
-        rel_w = min(rw, screen.shape[1] - rel_x)
-        rel_h = min(rh, screen.shape[0] - rel_y)
-        if rel_w > 0 and rel_h > 0:
-            view = screen[rel_y : rel_y + rel_h, rel_x : rel_x + rel_w]
-            base_x = ox + rel_x
-            base_y = oy + rel_y
-    return view, (base_x, base_y)
+        resolved = _resolve_region(trigger, (screen.shape[0], screen.shape[1]))
+        if resolved is not None:
+            rx, ry, rw, rh = resolved
+            rel_x = max(0, rx)
+            rel_y = max(0, ry)
+            rel_w = min(rw, screen.shape[1] - rel_x)
+            rel_h = min(rh, screen.shape[0] - rel_y)
+            if rel_w > 0 and rel_h > 0:
+                view = screen[rel_y : rel_y + rel_h, rel_x : rel_x + rel_w]
+                return view, (ox + rel_x, oy + rel_y)
+    return screen, origin
 
 
 def _fallback_point(trigger: MacroTrigger) -> Tuple[int, int]:
-    if trigger.region:
-        rx, ry, rw, rh = trigger.region
-        return (rx + rw // 2, ry + rh // 2)
     try:
         screen, (ox, oy) = CAPTURE_CACHE.get(trigger.target_window)
-        return (ox + screen.shape[1] // 2, oy + screen.shape[0] // 2)
     except Exception:
         return (0, 0)
+    resolved = _resolve_region(trigger, (screen.shape[0], screen.shape[1]))
+    if resolved is not None:
+        rx, ry, rw, rh = resolved
+        return (ox + rx + rw // 2, oy + ry + rh // 2)
+    return (ox + screen.shape[1] // 2, oy + screen.shape[0] // 2)
 
 
 class MacroWorker:
@@ -322,8 +349,42 @@ class MacroWorker:
         target_hwnd: Optional[int],
         method: str,
         focus: bool = True,
+        origin: Tuple[int, int] = (0, 0),
     ):
         p = act.params
+
+        if method == "shift_window_activate" and target_hwnd is not None and os.name == "nt":
+            # Move the window under the real cursor, then post the messages.
+            rx = int(x - origin[0])
+            ry = int(y - origin[1])
+            if act.type == "mouse_move":
+                BackgroundInputDispatcher.mouse_move_window(target_hwnd, rx, ry, sync=True)
+            elif act.type == "mouse_click":
+                BackgroundInputDispatcher.mouse_click_window(
+                    target_hwnd, rx, ry,
+                    button=p.get("button", "left"),
+                    clicks=int(p.get("clicks", 1)),
+                    interval=float(p.get("interval", 0.05)),
+                    sync=True,
+                )
+            elif act.type == "mouse_down":
+                BackgroundInputDispatcher.mouse_down_window(
+                    target_hwnd, rx, ry, button=p.get("button", "left"), sync=True
+                )
+            elif act.type == "mouse_up":
+                BackgroundInputDispatcher.mouse_up_window(
+                    target_hwnd, rx, ry, button=p.get("button", "left"), sync=True
+                )
+            elif act.type == "key_press":
+                BackgroundInputDispatcher.key_press(
+                    target_hwnd, p.get("key", "enter"), sync=True, spoof_active=True
+                )
+            elif act.type == "key_write":
+                BackgroundInputDispatcher.key_write(
+                    target_hwnd, p.get("text", ""), interval=float(p.get("interval", 0.02)),
+                    sync=True, spoof_active=True,
+                )
+            return
 
         if method == "sendinput" and os.name == "nt":
             if focus and target_hwnd is not None:
@@ -430,8 +491,25 @@ class MacroWorker:
         # P8: focus the target once per cycle for hardware input.
         if method == "sendinput" and hwnd:
             HardwareInputDispatcher.ensure_window_focused(hwnd)
-        focus_each = method != "sendinput"
+        focus_each = method not in ("sendinput", "shift_window_activate")
         mx, my = matched_pos
+
+        # Window-relative action coordinates: convert stored coordinates into
+        # screen space using the live capture origin, scaling if the window
+        # size changed since the macro was authored.
+        origin = (0, 0)
+        scale = (1.0, 1.0)
+        if target_win != "Full Monitor":
+            try:
+                screen, origin = self._capture(m.trigger)
+                scale = scale_factors(
+                    m.trigger.window_size, (screen.shape[1], screen.shape[0])
+                )
+            except Exception:
+                origin, scale = (0, 0), (1.0, 1.0)
+
+        def to_screen(vx, vy):
+            return int(origin[0] + vx * scale[0]), int(origin[1] + vy * scale[1])
 
         for idx, act in enumerate(m.actions, start=1):
             if self._stop_event.is_set():
@@ -451,19 +529,21 @@ class MacroWorker:
                 continue
 
             p = act.params
-            x = p.get("x") if p.get("x") is not None else mx
-            y = p.get("y") if p.get("y") is not None else my
+            if p.get("x") is not None and p.get("y") is not None:
+                x, y = to_screen(p.get("x"), p.get("y"))
+            else:
+                x, y = mx, my
 
             if act.type in ("mouse_click", "mouse_move", "mouse_down", "mouse_up") and p.get("use_macro_image"):
                 found_pos = self._locate_for_action(p, target_win)
                 if found_pos is None:
                     self.log(f"[{m.name}]   [{idx}/{len(m.actions)}] Macro image not found, skipping.")
                     continue
-                x = found_pos[0] + int(p.get("offset_x", 0))
-                y = found_pos[1] + int(p.get("offset_y", 0))
+                x = found_pos[0] + int(int(p.get("offset_x", 0)) * scale[0])
+                y = found_pos[1] + int(int(p.get("offset_y", 0)) * scale[1])
 
             self.log(f"[{m.name}]   [{idx}/{len(m.actions)}] ({method}) {act.summary()}")
-            self._dispatch_action(act, int(x), int(y), hwnd, method, focus=focus_each)
+            self._dispatch_action(act, int(x), int(y), hwnd, method, focus=focus_each, origin=origin)
 
             wait_after = float(p.get("wait_after", 0.0) or 0.0)
             if wait_after > 0:

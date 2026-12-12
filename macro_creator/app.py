@@ -5,16 +5,17 @@ import os
 import time
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from . import importexport, settings as settings_mod, storage
-from .capture import ScreenCapture
+from .capture import CAPTURE_CACHE, ScreenCapture, aspect_ratio_matches, set_match_options
 from .dialogs import (
     ActionEditorDialog,
     ExportDialog,
     HealthDialog,
     ImportDialog,
     MatchPreviewDialog,
+    SettingsDialog,
     TriggerAdvancedDialog,
     WindowPickerDialog,
 )
@@ -80,6 +81,7 @@ class MacroApp(tk.Tk):
         super().__init__()
         apply_dark_theme(self)
         self.settings = settings_mod.load_settings()
+        self._apply_settings(self.settings)
         self.title(f"Universal Macro Creator v{__version__}")
         self.geometry(self.settings.get("geometry", "1120x760"))
         self.minsize(940, 620)
@@ -236,6 +238,15 @@ class MacroApp(tk.Tk):
         self.viz_btn = ttk.Button(viz_btns, text="Show Scan Visualizer Overlay", command=self._toggle_visualizer)
         self.viz_btn.pack(fill=tk.X, padx=2)
 
+        settings_btns = ttk.Frame(left)
+        settings_btns.pack(fill=tk.X, pady=(4, 0))
+        ttk.Button(settings_btns, text="⚙ App Settings", command=self._open_settings).pack(
+            side=tk.LEFT, expand=True, fill=tk.X, padx=2
+        )
+        ttk.Button(settings_btns, text="About", command=self._about).pack(
+            side=tk.LEFT, expand=True, fill=tk.X, padx=2
+        )
+
         run_btns = ttk.Frame(left)
         run_btns.pack(fill=tk.X, pady=(6, 0))
         ttk.Button(run_btns, text="Start All", command=self._start_all).pack(side=tk.LEFT, expand=True, fill=tk.X, padx=(0, 2))
@@ -277,8 +288,8 @@ class MacroApp(tk.Tk):
             trig_box,
             textvariable=self.input_method_var,
             values=[
-                "sendmessage_activate", "postmessage_child", "focus_restore_sendinput",
-                "sendinput", "postmessage", "pyautogui",
+                "sendmessage_activate", "shift_window_activate", "postmessage_child",
+                "focus_restore_sendinput", "sendinput", "postmessage", "pyautogui",
             ],
             state="readonly", width=21,
         )
@@ -590,6 +601,29 @@ class MacroApp(tk.Tk):
             parent=self,
         )
 
+    def _apply_settings(self, data: Dict[str, Any]):
+        set_match_options(grayscale=bool(data.get("grayscale_matching", True)))
+        try:
+            interval = float(data.get("capture_interval", 0.12))
+        except (TypeError, ValueError):
+            interval = 0.12
+        CAPTURE_CACHE.interval = max(0.02, interval)
+
+    def _open_settings(self):
+        methods = [
+            "sendmessage_activate", "shift_window_activate", "postmessage_child",
+            "focus_restore_sendinput", "sendinput", "postmessage", "pyautogui",
+        ]
+        dlg = SettingsDialog(self, self.settings, methods)
+        self.wait_window(dlg)
+        if not dlg.result:
+            return
+        self.settings.update(dlg.result)
+        settings_mod.save_settings(self.settings)
+        self._apply_settings(self.settings)
+        self._refresh_hotkeys()
+        self.log("App settings updated.")
+
     # ------------------------------------------------------------- Logging
     @staticmethod
     def _classify(msg: str) -> str:
@@ -799,7 +833,9 @@ class MacroApp(tk.Tk):
         if not self.current_profile:
             return
         name = self.current_profile.name
-        if not messagebox.askyesno("Delete Profile", f"Delete profile '{name}' and its macros?", parent=self):
+        if self.settings.get("confirm_delete", True) and not messagebox.askyesno(
+            "Delete Profile", f"Delete profile '{name}' and its macros?", parent=self
+        ):
             return
         self._push_undo()
         self.manager.stop_all()
@@ -816,14 +852,16 @@ class MacroApp(tk.Tk):
             self.name_var.set("")
             self.mode_var.set("image")
             self.win_var.set("Full Monitor")
-            self.input_method_var.set("sendmessage_activate")
-            self.cooldown_var.set("2.0")
-            self.conf_var.set("0.85")
+            self.input_method_var.set(
+                self.settings.get("default_input_method", "sendmessage_activate")
+            )
+            self.cooldown_var.set(str(self.settings.get("default_cooldown", 2.0)))
+            self.conf_var.set(str(self.settings.get("default_confidence", 0.85)))
             self.whole_screen_var.set(False)
             self.text_var.set("")
             self.delay_var.set("1.0")
             self.loop_var.set(True)
-            self.loop_delay_var.set("0.5")
+            self.loop_delay_var.set(str(self.settings.get("default_loop_delay", 0.5)))
             self.region_lbl.config(text="Region: None | Image: None")
             self._update_trigger_fields_visibility()
             self.action_listbox.delete(0, tk.END)
@@ -923,7 +961,13 @@ class MacroApp(tk.Tk):
         if not name or not name.strip():
             return
         self._push_undo()
-        m = Macro(name=name.strip(), trigger=MacroTrigger(mode="image"))
+        m = Macro(name=name.strip(), trigger=MacroTrigger(
+            mode="image",
+            confidence=float(self.settings.get("default_confidence", 0.85)),
+            cooldown_seconds=float(self.settings.get("default_cooldown", 2.0)),
+            loop_delay=float(self.settings.get("default_loop_delay", 0.5)),
+            input_method=self.settings.get("default_input_method", "sendmessage_activate"),
+        ))
         self.macros.append(m)
         self.current_macro = m
         self._refresh_macro_list()
@@ -948,6 +992,10 @@ class MacroApp(tk.Tk):
 
     def _delete_macro(self):
         if not self.current_macro:
+            return
+        if self.settings.get("confirm_delete", True) and not messagebox.askyesno(
+            "Delete Macro", f"Delete macro '{self.current_macro.name}'?", parent=self
+        ):
             return
         self._push_undo()
         self.manager.stop(self.current_macro.name)
@@ -1007,7 +1055,15 @@ class MacroApp(tk.Tk):
 
         m.name = new_name
         m.trigger.mode = self.mode_var.get()
+        previous_target = m.trigger.target_window
         m.trigger.target_window = self.win_var.get()
+        if m.trigger.target_window and m.trigger.target_window != "Full Monitor":
+            if previous_target != m.trigger.target_window or m.trigger.window_size is None:
+                geo = ScreenCapture.window_client_geometry(m.trigger.target_window)
+                if geo is not None:
+                    m.trigger.window_size = (int(geo[2]), int(geo[3]))
+        else:
+            m.trigger.window_size = None
         m.trigger.input_method = self.input_method_var.get()
         m.trigger.scan_whole_screen = bool(self.whole_screen_var.get())
         m.trigger.target_text = self.text_var.get()
@@ -1067,6 +1123,14 @@ class MacroApp(tk.Tk):
         if res:
             rect, path = res
             self._push_undo()
+            target = self.win_var.get().strip()
+            if target and target != "Full Monitor":
+                geo = ScreenCapture.window_client_geometry(target)
+                if geo is not None:
+                    cx, cy, cw, ch = geo
+                    rx, ry, rw, rh = rect
+                    rect = (max(0, rx - cx), max(0, ry - cy), rw, rh)
+                    self.current_macro.trigger.window_size = (int(cw), int(ch))
             self.current_macro.trigger.region = rect
             self.current_macro.trigger.template_path = rel_path(path)
             self._load_macro_to_form(self.current_macro)
@@ -1080,6 +1144,15 @@ class MacroApp(tk.Tk):
             self.win_var.set(dlg.result)
             self.log(f"Target window set to '{dlg.result}'.")
 
+    def _window_origin(self) -> Optional[Tuple[int, int]]:
+        target = self.win_var.get().strip()
+        if not target or target == "Full Monitor":
+            return None
+        geo = ScreenCapture.window_client_geometry(target)
+        if geo is None:
+            return None
+        return int(geo[0]), int(geo[1])
+
     # ------------------------------------------------------------- Actions
     def _add_action(self):
         if not self.current_macro:
@@ -1091,6 +1164,7 @@ class MacroApp(tk.Tk):
         dlg = ActionEditorDialog(
             self, default_xy=default_xy, existing_action=None,
             macro_template_path=self.current_macro.trigger.template_path,
+            window_origin=self._window_origin(),
         )
         self.wait_window(dlg)
         if dlg.result:
@@ -1116,6 +1190,7 @@ class MacroApp(tk.Tk):
         dlg = ActionEditorDialog(
             self, default_xy=default_xy, existing_action=existing,
             macro_template_path=self.current_macro.trigger.template_path or "",
+            window_origin=self._window_origin(),
         )
         self.wait_window(dlg)
         if dlg.result:
@@ -1260,6 +1335,17 @@ class MacroApp(tk.Tk):
         if trig.target_window and trig.target_window != "Full Monitor":
             if not ScreenCapture.find_hwnd(trig.target_window):
                 issues.append(f"Window not found: {trig.target_window}")
+            else:
+                geo = ScreenCapture.window_client_geometry(trig.target_window)
+                if geo is not None:
+                    current = (int(geo[2]), int(geo[3]))
+                    if trig.window_size and not aspect_ratio_matches(trig.window_size, current):
+                        issues.append(
+                            f"Window resolution changed: saved {trig.window_size[0]}x{trig.window_size[1]}, "
+                            f"current {current[0]}x{current[1]} (aspect ratio differs; re-capture region)"
+                        )
+                elif trig.window_size:
+                    issues.append("Could not read the target window client size.")
         return issues
 
     def _health_check(self):

@@ -46,6 +46,9 @@ button around the screen.
 
 Send real hardware input, post messages straight to a window in the background, or fall back to
 PyAutoGUI. Some games only respond to one method, so you can switch without rebuilding the macro.
+The **shift window** method moves the target window under your real cursor before posting the click,
+so it never has to save, move and restore the pointer. A global **App Settings** dialog controls
+grayscale matching, capture interval, defaults and autosave.
 
 <p align="center">
   <img src="docs/images/input-methods.png" alt="Input method dropdown showing all available options" width="540">
@@ -140,7 +143,7 @@ The first launch creates a `data` folder next to `main.py`:
 ```text
 data/
   profiles.json        # your profiles and macros
-  settings.json        # window size, hotkeys, autosave interval
+  settings.json        # window size, hotkeys, autosave, matching and macro defaults
   recovery.json        # unsaved-edit snapshot for crash recovery
   assets/<profile>/    # captured template images
 ```
@@ -188,7 +191,7 @@ macro_creator/
   worker.py                   # MacroWorker and MacroRunnerManager
   hotkeys.py                  # global hotkey polling
   overlays.py                 # region snipper, point picker, scan overlay
-  dialogs.py                  # action, trigger, match, health, window, import/export dialogs
+  dialogs.py                  # action, trigger, settings, match, health, window, import/export dialogs
   icon.py                     # runtime-generated app icon
   theme.py                    # dark palette and ttk styles
   version.py                  # app version

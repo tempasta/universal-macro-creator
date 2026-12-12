@@ -49,6 +49,49 @@ def set_dpi_awareness() -> None:
 _TEMPLATE_CACHE: Dict[str, Tuple[float, np.ndarray]] = {}
 _TEMPLATE_LOCK = threading.Lock()
 
+# Global matching options (updated from the app's Settings dialog).
+MATCH_OPTIONS: Dict[str, bool] = {"grayscale": True}
+
+
+def set_match_options(grayscale: bool = True) -> None:
+    MATCH_OPTIONS["grayscale"] = bool(grayscale)
+    with _TEMPLATE_LOCK:
+        _TEMPLATE_CACHE.clear()
+
+
+def scale_factors(
+    saved_size: Optional[Tuple[int, int]], current_size: Optional[Tuple[int, int]]
+) -> Tuple[float, float]:
+    """Return x/y scale factors between the authored and current window size."""
+    if not saved_size or not current_size:
+        return 1.0, 1.0
+    try:
+        sw, sh = int(saved_size[0]), int(saved_size[1])
+        cw, ch = int(current_size[0]), int(current_size[1])
+    except (TypeError, ValueError, IndexError):
+        return 1.0, 1.0
+    if sw <= 0 or sh <= 0 or cw <= 0 or ch <= 0:
+        return 1.0, 1.0
+    return cw / sw, ch / sh
+
+
+def aspect_ratio_matches(
+    saved_size: Optional[Tuple[int, int]],
+    current_size: Optional[Tuple[int, int]],
+    tolerance: float = 0.01,
+) -> bool:
+    """True when two sizes share an aspect ratio (e.g. 1920x1080 vs 1280x720)."""
+    if not saved_size or not current_size:
+        return True
+    try:
+        sw, sh = float(saved_size[0]), float(saved_size[1])
+        cw, ch = float(current_size[0]), float(current_size[1])
+    except (TypeError, ValueError, IndexError):
+        return True
+    if sw <= 0 or sh <= 0 or cw <= 0 or ch <= 0:
+        return True
+    return abs((cw / ch) - (sw / sh)) <= tolerance * max(1.0, sw / sh)
+
 
 def load_template(path: str) -> Optional[np.ndarray]:
     """Load a template image, caching by path + modification time (P1)."""
@@ -76,12 +119,14 @@ def match_template(
     template_bgr: np.ndarray,
     confidence: float = 0.85,
     coarse: bool = True,
+    grayscale: Optional[bool] = None,
 ) -> Optional[Tuple[int, int, float]]:
     """Find *template_bgr* inside *screen_bgr*.
 
     Returns ``(x, y, score)`` in screen-relative pixels, or ``None`` when the
-    best score is below *confidence*.  Uses grayscale matching with an optional
-    half-resolution coarse pass followed by a full-resolution refine (P3).
+    best score is below *confidence*.  Uses grayscale matching (unless disabled
+    in settings) with an optional half-resolution coarse pass followed by a
+    full-resolution refine (P3).
     """
     if screen_bgr is None or template_bgr is None:
         return None
@@ -90,18 +135,23 @@ def match_template(
     if th < 1 or tw < 1 or sw < tw or sh < th:
         return None
 
-    gray_screen = cv2.cvtColor(screen_bgr, cv2.COLOR_BGR2GRAY)
-    gray_tpl = cv2.cvtColor(template_bgr, cv2.COLOR_BGR2GRAY)
+    use_gray = MATCH_OPTIONS.get("grayscale", True) if grayscale is None else bool(grayscale)
+    if use_gray:
+        screen = cv2.cvtColor(screen_bgr, cv2.COLOR_BGR2GRAY)
+        tpl = cv2.cvtColor(template_bgr, cv2.COLOR_BGR2GRAY)
+    else:
+        screen = screen_bgr
+        tpl = template_bgr
 
     if coarse and sw * sh > 400_000:
         scale = 0.5
         small_screen = cv2.resize(
-            gray_screen,
+            screen,
             (max(1, int(sw * scale)), max(1, int(sh * scale))),
             interpolation=cv2.INTER_AREA,
         )
         small_tpl = cv2.resize(
-            gray_tpl,
+            tpl,
             (max(1, int(tw * scale)), max(1, int(th * scale))),
             interpolation=cv2.INTER_AREA,
         )
@@ -119,15 +169,15 @@ def match_template(
                 y0 = max(0, cy - pad)
                 x1 = min(sw, cx + tw + pad)
                 y1 = min(sh, cy + th + pad)
-                crop = gray_screen[y0:y1, x0:x1]
+                crop = screen[y0:y1, x0:x1]
                 if crop.shape[0] >= th and crop.shape[1] >= tw:
-                    res2 = cv2.matchTemplate(crop, gray_tpl, cv2.TM_CCOEFF_NORMED)
+                    res2 = cv2.matchTemplate(crop, tpl, cv2.TM_CCOEFF_NORMED)
                     _, mv2, _, ml2 = cv2.minMaxLoc(res2)
                     if mv2 >= confidence:
                         return (x0 + ml2[0], y0 + ml2[1], float(mv2))
                 return None
 
-    res = cv2.matchTemplate(gray_screen, gray_tpl, cv2.TM_CCOEFF_NORMED)
+    res = cv2.matchTemplate(screen, tpl, cv2.TM_CCOEFF_NORMED)
     _, max_val, _, max_loc = cv2.minMaxLoc(res)
     if max_val >= confidence:
         return (int(max_loc[0]), int(max_loc[1]), float(max_val))
@@ -232,6 +282,27 @@ class ScreenCapture:
         return found[0] if found else None
 
     @staticmethod
+    def client_geometry(hwnd: int) -> Optional[Tuple[int, int, int, int]]:
+        """Return ``(screen_x, screen_y, client_w, client_h)`` for *hwnd*."""
+        if not HAS_WIN32 or not hwnd:
+            return None
+        try:
+            cx, cy = win32gui.ClientToScreen(hwnd, (0, 0))
+            _l, _t, cw, ch = win32gui.GetClientRect(hwnd)
+        except Exception:
+            return None
+        if cw <= 0 or ch <= 0:
+            return None
+        return int(cx), int(cy), int(cw), int(ch)
+
+    @staticmethod
+    def window_client_geometry(title: str) -> Optional[Tuple[int, int, int, int]]:
+        hwnd = ScreenCapture.find_hwnd(title)
+        if not hwnd:
+            return None
+        return ScreenCapture.client_geometry(hwnd)
+
+    @staticmethod
     def capture_window_background(title: str) -> Optional[Tuple[np.ndarray, Tuple[int, int]]]:
         hwnd = ScreenCapture.find_hwnd(title)
         if not hwnd or not win32gui.IsWindow(hwnd) or not win32gui.IsWindowVisible(hwnd):
@@ -241,8 +312,12 @@ class ScreenCapture:
 
         try:
             left, top, right, bot = win32gui.GetWindowRect(hwnd)
+            client = ScreenCapture.client_geometry(hwnd)
         except Exception:
             return None
+        if client is None:
+            return None
+        client_x, client_y, client_w, client_h = client
 
         w = right - left
         h = bot - top
@@ -277,7 +352,13 @@ class ScreenCapture:
                 (bmpinfo["bmHeight"], bmpinfo["bmWidth"], 4)
             )
             bgr = cv2.cvtColor(img, cv2.COLOR_BGRA2BGR)
-            return bgr, (left, top)
+
+            # Crop away the title bar / borders so coordinates are client-relative.
+            ox = max(0, client_x - left)
+            oy = max(0, client_y - top)
+            if ox + client_w <= bgr.shape[1] and oy + client_h <= bgr.shape[0]:
+                bgr = bgr[oy : oy + client_h, ox : ox + client_w]
+            return bgr, (client_x, client_y)
         except Exception:
             return None
         finally:
@@ -310,15 +391,17 @@ class ScreenCapture:
                 return bg
             hwnd = ScreenCapture.find_hwnd(target_window)
             if hwnd and HAS_WIN32:
-                try:
-                    left, top, right, bot = win32gui.GetWindowRect(hwnd)
-                    pil_img = ImageGrab.grab(
-                        bbox=(left, top, right, bot), all_screens=True
-                    )
-                    bgr = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
-                    return bgr, (left, top)
-                except Exception:
-                    pass
+                geo = ScreenCapture.client_geometry(hwnd)
+                if geo is not None:
+                    cx, cy, cw, ch = geo
+                    try:
+                        pil_img = ImageGrab.grab(
+                            bbox=(cx, cy, cx + cw, cy + ch), all_screens=True
+                        )
+                        bgr = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
+                        return bgr, (cx, cy)
+                    except Exception:
+                        pass
             matches = [w for w in gw.getWindowsWithTitle(target_window) if w.title == target_window]
             if matches:
                 win = matches[0]

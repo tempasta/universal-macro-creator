@@ -22,6 +22,7 @@ class ActionEditorDialog(tk.Toplevel):
         default_xy: Optional[Tuple[int, int]] = None,
         existing_action: Optional[Action] = None,
         macro_template_path: str = "",
+        window_origin: Optional[Tuple[int, int]] = None,
     ):
         super().__init__(parent)
         self.configure(bg=PALETTE["bg"])
@@ -32,6 +33,7 @@ class ActionEditorDialog(tk.Toplevel):
         self.result: Optional[Action] = None
         self.existing_action = existing_action
         self.macro_template_path = macro_template_path or ""
+        self._window_origin = window_origin
         self._random_var: Optional[tk.BooleanVar] = None
 
         dx = default_xy[0] if default_xy else 500
@@ -107,6 +109,9 @@ class ActionEditorDialog(tk.Toplevel):
             self.grab_set()
         if xy:
             px, py = xy
+            if self._window_origin is not None:
+                px = int(px - self._window_origin[0])
+                py = int(py - self._window_origin[1])
             self._defaults["x"] = str(px)
             self._defaults["y"] = str(py)
             if "x" in self.entries:
@@ -649,3 +654,86 @@ class ExportDialog(tk.Toplevel):
             return
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(self._content)
+
+
+class SettingsDialog(tk.Toplevel):
+    """Global application settings editor."""
+
+    def __init__(self, parent, current: Dict[str, Any], input_methods: List[str]):
+        super().__init__(parent)
+        self.configure(bg=PALETTE["bg"])
+        self.title("App Settings")
+        self.resizable(False, False)
+        self.transient(parent)
+        self.grab_set()
+        self.result: Optional[Dict[str, Any]] = None
+
+        frame = ttk.Frame(self, padding=14)
+        frame.pack(fill=tk.BOTH, expand=True)
+
+        self.grayscale_var = tk.BooleanVar(value=bool(current.get("grayscale_matching", True)))
+        ttk.Checkbutton(
+            frame,
+            text="Grayscale image matching (faster, recommended)",
+            variable=self.grayscale_var,
+        ).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+
+        self.confirm_delete_var = tk.BooleanVar(value=bool(current.get("confirm_delete", True)))
+        ttk.Checkbutton(
+            frame, text="Confirm before deleting profiles/macros",
+            variable=self.confirm_delete_var,
+        ).grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 8))
+
+        self._entries: Dict[str, tk.Entry] = {}
+
+        def add_entry(row: int, label: str, key: str, default: Any):
+            ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w", pady=3)
+            ent = ttk.Entry(frame, width=22)
+            ent.insert(0, str(current.get(key, default)))
+            ent.grid(row=row, column=1, sticky="w", padx=6, pady=3)
+            self._entries[key] = ent
+
+        add_entry(2, "Capture interval (sec):", "capture_interval", 0.12)
+        add_entry(3, "Default confidence (0-1):", "default_confidence", 0.85)
+        add_entry(4, "Default cooldown (sec):", "default_cooldown", 2.0)
+        add_entry(5, "Default loop delay (sec):", "default_loop_delay", 0.5)
+        add_entry(6, "Pause hotkey:", "pause_hotkey", "f9")
+        add_entry(7, "Autosave interval (sec):", "autosave_seconds", 20)
+        add_entry(8, "Max log entries:", "max_log_entries", 3000)
+
+        ttk.Label(frame, text="Default input method:").grid(row=9, column=0, sticky="w", pady=3)
+        self.method_var = tk.StringVar(value=current.get("default_input_method", "sendmessage_activate"))
+        ttk.Combobox(
+            frame, textvariable=self.method_var, values=input_methods,
+            state="readonly", width=20,
+        ).grid(row=9, column=1, sticky="w", padx=6, pady=3)
+
+        btns = ttk.Frame(frame)
+        btns.grid(row=10, column=0, columnspan=2, pady=(14, 0))
+        ttk.Button(btns, text="Save", command=self._save).pack(side=tk.LEFT, padx=6)
+        ttk.Button(btns, text="Cancel", command=self.destroy).pack(side=tk.LEFT, padx=6)
+
+        apply_dark_titlebar(self)
+
+    def _save(self):
+        data: Dict[str, Any] = {
+            "grayscale_matching": bool(self.grayscale_var.get()),
+            "confirm_delete": bool(self.confirm_delete_var.get()),
+            "default_input_method": self.method_var.get(),
+        }
+        floats = {"capture_interval", "default_confidence", "default_cooldown", "default_loop_delay"}
+        ints = {"autosave_seconds", "max_log_entries"}
+        try:
+            for key, ent in self._entries.items():
+                val = ent.get().strip()
+                if key in floats:
+                    data[key] = float(val)
+                elif key in ints:
+                    data[key] = int(float(val))
+                else:
+                    data[key] = val
+        except ValueError:
+            messagebox.showerror("Invalid Input", "Please enter valid numbers.", parent=self)
+            return
+        self.result = data
+        self.destroy()
