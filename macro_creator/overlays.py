@@ -8,7 +8,7 @@ from typing import List, Optional, Tuple
 
 from PIL import ImageGrab
 
-from .capture import ScreenCapture
+from .capture import ScreenCapture, scale_factors
 from .models import Macro
 from .paths import ASSETS_DIR
 
@@ -284,13 +284,12 @@ class ScanVisualizerOverlay:
         if trig.mode == "delay":
             return None
 
+        # Whole-screen scans are intentionally not drawn on the overlay.
         if trig.scan_whole_screen:
-            detail = (
-                f"img({os.path.basename(trig.template_path)}) [WHOLE SCREEN]"
-                if trig.mode == "image"
-                else f"text('{trig.target_text}') [WHOLE SCREEN]"
-            )
-            return (0, 0, self.root.winfo_screenwidth(), self.root.winfo_screenheight(), detail)
+            return None
+
+        targeted = trig.target_window and trig.target_window != "Full Monitor"
+        geo = ScreenCapture.window_client_geometry(trig.target_window) if targeted else None
 
         if trig.region:
             rx, ry, rw, rh = trig.region
@@ -299,20 +298,45 @@ class ScanVisualizerOverlay:
                 if trig.mode == "image"
                 else f"text('{trig.target_text}')"
             )
+            if targeted:
+                if geo is None:
+                    return None
+                # Region coordinates are relative to the target window's client
+                # area, so translate (and scale) them onto the screen.
+                sx, sy = scale_factors(
+                    trig.window_size, (int(geo[2]), int(geo[3]))
+                )
+                return (
+                    int(geo[0] + rx * sx),
+                    int(geo[1] + ry * sy),
+                    max(1, int(rw * sx)),
+                    max(1, int(rh * sy)),
+                    detail,
+                )
             return (rx, ry, rw, rh, detail)
 
-        if trig.target_window and trig.target_window != "Full Monitor" and HAS_WIN32:
-            hwnd = ScreenCapture.find_hwnd(trig.target_window)
-            if hwnd:
-                left, top, right, bot = win32gui.GetWindowRect(hwnd)
+        if targeted:
+            if geo is not None:
                 detail = f"Full Window: {trig.mode}"
-                return (left, top, max(10, right - left), max(10, bot - top), detail)
+                return (int(geo[0]), int(geo[1]), int(geo[2]), int(geo[3]), detail)
+            if HAS_WIN32:
+                hwnd = ScreenCapture.find_hwnd(trig.target_window)
+                if hwnd:
+                    left, top, right, bot = win32gui.GetWindowRect(hwnd)
+                    detail = f"Full Window: {trig.mode}"
+                    return (left, top, max(10, right - left), max(10, bot - top), detail)
 
         return None
 
     def _refresh_loop(self):
         if not self.visible or not self.canvas or not self.win:
             return
+        # Keep the transparent overlay above ordinary / game windows.
+        try:
+            self.win.attributes("-topmost", True)
+            self.win.lift()
+        except Exception:
+            pass
         self.canvas.delete("all")
         ox, oy = self._origin
 
