@@ -511,47 +511,61 @@ class MacroWorker:
         def to_screen(vx, vy):
             return int(origin[0] + vx * scale[0]), int(origin[1] + vy * scale[1])
 
-        for idx, act in enumerate(m.actions, start=1):
-            if self._stop_event.is_set():
-                break
-            while self._paused and not self._stop_event.is_set():
-                time.sleep(0.05)
+        saved_rect = None
+        if method == "shift_window_activate" and hwnd and HAS_WIN32:
+            try:
+                saved_rect = win32gui.GetWindowRect(hwnd)
+            except Exception:
+                saved_rect = None
 
-            if act.type == "wait":
-                if act.params.get("random"):
-                    lo = float(act.params.get("random_min", 0.1))
-                    hi = float(act.params.get("random_max", 1.0))
-                    secs = random.uniform(min(lo, hi), max(lo, hi))
-                else:
-                    secs = float(act.params.get("seconds", 1.0))
-                if not self._wait_with_stop(secs):
+        try:
+            for idx, act in enumerate(m.actions, start=1):
+                if self._stop_event.is_set():
                     break
-                continue
+                while self._paused and not self._stop_event.is_set():
+                    time.sleep(0.05)
 
-            p = act.params
-            if p.get("x") is not None and p.get("y") is not None:
-                x, y = to_screen(p.get("x"), p.get("y"))
-            else:
-                x, y = mx, my
-
-            if act.type in ("mouse_click", "mouse_move", "mouse_down", "mouse_up") and p.get("use_macro_image"):
-                found_pos = self._locate_for_action(p, target_win)
-                if found_pos is None:
-                    self.log(f"[{m.name}]   [{idx}/{len(m.actions)}] Macro image not found, skipping.")
+                if act.type == "wait":
+                    if act.params.get("random"):
+                        lo = float(act.params.get("random_min", 0.1))
+                        hi = float(act.params.get("random_max", 1.0))
+                        secs = random.uniform(min(lo, hi), max(lo, hi))
+                    else:
+                        secs = float(act.params.get("seconds", 1.0))
+                    if not self._wait_with_stop(secs):
+                        break
                     continue
-                x = found_pos[0] + int(int(p.get("offset_x", 0)) * scale[0])
-                y = found_pos[1] + int(int(p.get("offset_y", 0)) * scale[1])
 
-            self.log(f"[{m.name}]   [{idx}/{len(m.actions)}] ({method}) {act.summary()}")
-            self._dispatch_action(act, int(x), int(y), hwnd, method, focus=focus_each, origin=origin)
+                p = act.params
+                if p.get("x") is not None and p.get("y") is not None:
+                    x, y = to_screen(p.get("x"), p.get("y"))
+                else:
+                    x, y = mx, my
 
-            wait_after = float(p.get("wait_after", 0.0) or 0.0)
-            if wait_after > 0:
-                if not self._wait_with_stop(wait_after):
-                    break
-            elif m.trigger.action_delay > 0:
-                if not self._wait_with_stop(m.trigger.action_delay):
-                    break
+                if act.type in ("mouse_click", "mouse_move", "mouse_down", "mouse_up") and p.get("use_macro_image"):
+                    found_pos = self._locate_for_action(p, target_win)
+                    if found_pos is None:
+                        self.log(f"[{m.name}]   [{idx}/{len(m.actions)}] Macro image not found, skipping.")
+                        continue
+                    x = found_pos[0] + int(int(p.get("offset_x", 0)) * scale[0])
+                    y = found_pos[1] + int(int(p.get("offset_y", 0)) * scale[1])
+
+                self.log(f"[{m.name}]   [{idx}/{len(m.actions)}] ({method}) {act.summary()}")
+                self._dispatch_action(act, int(x), int(y), hwnd, method, focus=focus_each, origin=origin)
+
+                wait_after = float(p.get("wait_after", 0.0) or 0.0)
+                if wait_after > 0:
+                    if not self._wait_with_stop(wait_after):
+                        break
+                elif m.trigger.action_delay > 0:
+                    if not self._wait_with_stop(m.trigger.action_delay):
+                        break
+        finally:
+            if saved_rect is not None and hwnd and HAS_WIN32:
+                try:
+                    BackgroundInputDispatcher.restore_window_position(hwnd, saved_rect)
+                except Exception:
+                    pass
 
     def _run_loop(self):
         m = self.macro

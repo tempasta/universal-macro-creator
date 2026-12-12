@@ -482,6 +482,20 @@ class BackgroundInputDispatcher:
         fn = win32gui.SendMessage if sync else win32api.PostMessage
         fn(target, msg, wparam, lparam)
 
+    @staticmethod
+    def restore_window_position(hwnd: int, rect) -> None:
+        """Restore a window rect captured before ``shift_window_activate`` moved it."""
+        if not HAS_WIN32 or not hwnd or not rect:
+            return
+        try:
+            left, top, right, bot = rect
+            win32gui.SetWindowPos(
+                hwnd, 0, int(left), int(top), int(right - left), int(bot - top),
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+        except Exception:
+            pass
+
     @classmethod
     def _shift_target(
         cls, hwnd: int, rx: int, ry: int, use_child: bool
