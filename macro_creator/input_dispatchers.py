@@ -483,34 +483,78 @@ class BackgroundInputDispatcher:
         fn(target, msg, wparam, lparam)
 
     @classmethod
-    def mouse_move_window(cls, hwnd: int, rx: int, ry: int, sync: bool = True):
+    def _shift_target(
+        cls, hwnd: int, rx: int, ry: int, use_child: bool
+    ) -> Tuple[int, int, int]:
+        """Resolve the message target, activate it and move the window.
+
+        Returns ``(target, screen_x, screen_y)`` where the screen coordinates
+        are computed *after* the window has been moved.
+        """
+        target = cls._resolve_target_hwnd(hwnd, use_child)
+        cls._spoof_activate(target)
+        # Move the top-level window so (rx, ry) sits under the real cursor.
         cls.shift_window_for_client_point(hwnd, rx, ry)
-        cls._window_mouse_msg(hwnd, win32con.WM_MOUSEMOVE, rx, ry, 0, sync)
+        try:
+            sx, sy = win32gui.ClientToScreen(target, (int(rx), int(ry)))
+        except Exception:
+            sx, sy = int(rx), int(ry)
+        return target, int(sx), int(sy)
 
     @classmethod
-    def mouse_down_window(cls, hwnd: int, rx: int, ry: int, button: str = "left", sync: bool = True):
-        cls.shift_window_for_client_point(hwnd, rx, ry)
+    def _window_click_messages(
+        cls, target: int, hwnd: int, sx: int, sy: int, rx: int, ry: int,
+        down_msg: int, mk_flag: int, sync: bool,
+    ):
+        screen_lparam = cls._pack_signed_lparam(sx, sy)
+        lparam = cls._pack_signed_lparam(rx, ry)
+        fn = win32gui.SendMessage if sync else win32api.PostMessage
+        win32gui.SendMessage(target, win32con.WM_NCHITTEST, 0, screen_lparam)
+        win32gui.SendMessage(target, win32con.WM_SETCURSOR, target, win32api.MAKELONG(1, win32con.WM_MOUSEMOVE))
+        fn(target, win32con.WM_MOUSEMOVE, 0, lparam)
+        win32gui.SendMessage(target, win32con.WM_SETCURSOR, target, win32api.MAKELONG(1, down_msg))
+        win32gui.SendMessage(target, win32con.WM_MOUSEACTIVATE, hwnd, win32api.MAKELONG(1, down_msg))
+        fn(target, down_msg, mk_flag, lparam)
+
+    @classmethod
+    def mouse_move_window(cls, hwnd: int, rx: int, ry: int, sync: bool = True, use_child: bool = True):
+        target, sx, sy = cls._shift_target(hwnd, rx, ry, use_child)
+        screen_lparam = cls._pack_signed_lparam(sx, sy)
+        lparam = cls._pack_signed_lparam(rx, ry)
+        fn = win32gui.SendMessage if sync else win32api.PostMessage
+        win32gui.SendMessage(target, win32con.WM_NCHITTEST, 0, screen_lparam)
+        win32gui.SendMessage(target, win32con.WM_SETCURSOR, target, win32api.MAKELONG(1, win32con.WM_MOUSEMOVE))
+        fn(target, win32con.WM_MOUSEMOVE, 0, lparam)
+
+    @classmethod
+    def mouse_down_window(cls, hwnd: int, rx: int, ry: int, button: str = "left", sync: bool = True, use_child: bool = True):
+        target, sx, sy = cls._shift_target(hwnd, rx, ry, use_child)
+        time.sleep(0.05)
         down_msg, _, mk_flag = cls._button_msgs(button)
-        cls._window_mouse_msg(hwnd, win32con.WM_MOUSEMOVE, rx, ry, 0, sync)
-        cls._window_mouse_msg(hwnd, down_msg, rx, ry, mk_flag, sync)
+        cls._window_click_messages(target, hwnd, sx, sy, rx, ry, down_msg, mk_flag, sync)
 
     @classmethod
-    def mouse_up_window(cls, hwnd: int, rx: int, ry: int, button: str = "left", sync: bool = True):
+    def mouse_up_window(cls, hwnd: int, rx: int, ry: int, button: str = "left", sync: bool = True, use_child: bool = True):
+        target = cls._resolve_target_hwnd(hwnd, use_child)
         _, up_msg, _ = cls._button_msgs(button)
-        cls._window_mouse_msg(hwnd, up_msg, rx, ry, 0, sync)
+        cls._window_mouse_msg(target, up_msg, rx, ry, 0, sync)
 
     @classmethod
     def mouse_click_window(
         cls, hwnd: int, rx: int, ry: int, button: str = "left",
         clicks: int = 1, interval: float = 0.05, sync: bool = True,
+        use_child: bool = True,
     ):
-        cls.shift_window_for_client_point(hwnd, rx, ry)
+        target, sx, sy = cls._shift_target(hwnd, rx, ry, use_child)
         down_msg, up_msg, mk_flag = cls._button_msgs(button)
+        fn = win32gui.SendMessage if sync else win32api.PostMessage
+        lparam = cls._pack_signed_lparam(rx, ry)
+        # Give the target a frame to observe its new position / the cursor.
+        time.sleep(0.06)
         for i in range(max(1, clicks)):
-            cls._window_mouse_msg(hwnd, win32con.WM_MOUSEMOVE, rx, ry, 0, sync)
-            cls._window_mouse_msg(hwnd, down_msg, rx, ry, mk_flag, sync)
+            cls._window_click_messages(target, hwnd, sx, sy, rx, ry, down_msg, mk_flag, sync)
             time.sleep(0.045)
-            cls._window_mouse_msg(hwnd, up_msg, rx, ry, 0, sync)
+            fn(target, up_msg, 0, lparam)
             if i < clicks - 1:
                 time.sleep(interval)
 

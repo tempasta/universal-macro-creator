@@ -377,12 +377,12 @@ class MacroWorker:
                 )
             elif act.type == "key_press":
                 BackgroundInputDispatcher.key_press(
-                    target_hwnd, p.get("key", "enter"), sync=True, spoof_active=True
+                    target_hwnd, p.get("key", "enter"), sync=True, spoof_active=True, use_child=True
                 )
             elif act.type == "key_write":
                 BackgroundInputDispatcher.key_write(
                     target_hwnd, p.get("text", ""), interval=float(p.get("interval", 0.02)),
-                    sync=True, spoof_active=True,
+                    sync=True, spoof_active=True, use_child=True,
                 )
             return
 
